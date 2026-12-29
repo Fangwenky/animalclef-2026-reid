@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "model": "fusion-mega-0.50",
+  "description": "Species-differentiated P1 validation template for Colab GPU verification. Thresholds are placeholders tuned on calibration pools during validate --input-config.",
+  "species": {
+    "LynxID2025": {
+      "cluster_method": "anchored_cw",
+      "graph_k": 10,
+      "cluster_threshold": 0.8,
+      "attach_threshold": 0.78,
+      "attach_margin": 0.04,
+      "attach_agg": "topm",
+      "attach_top_m": 3,
+      "local_alpha": 0.0,
+      "local_min_matches": 12.0,
+      "local_scale_matches": 35.0,
+      "rerank": false,
+      "center": true,
+      "split_conflicts": true
+    },
+    "SalamanderID2025": {
+      "cluster_method": "average",
+      "graph_k": 10,
+      "cluster_threshold": 0.85,
+      "attach_threshold": 0.82,
+      "attach_margin": 0.03,
+      "attach_agg": "topm",
+      "attach_top_m": 3,
+      "local_alpha": 0.15,
+      "local_min_matches": 10.0,
+      "local_scale_matches": 30.0,
+      "rerank": false,
+      "center": true,
+      "split_conflicts": true
+    },
+    "SeaTurtleID2022": {
+      "cluster_method": "average",
+      "graph_k": 10,
+      "cluster_threshold": 0.75,
+      "attach_threshold": 0.8,
+      "attach_margin": 0.03,
+      "attach_agg": "prototype",
+      "attach_top_m": 3,
+      "local_alpha": 0.0,
+      "local_min_matches": 12.0,
+      "local_scale_matches": 35.0,
+      "rerank": {
+        "k1": 15,
+        "k2": 4,
+        "lambda_value": 0.3
+      },
+      "center": true,
+      "split_conflicts": true
+    },
+    "TexasHornedLizards": {
+      "cluster_method": "average",
+      "graph_k": 10,
+      "cluster_threshold": 0.85,
+      "attach_threshold": null,
+      "attach_margin": 0.03,
+      "attach_agg": "max",
+      "attach_top_m": 3,
+      "local_alpha": 0.15,
+      "local_min_matches": 10.0,
+      "local_scale_matches": 30.0,
+      "rerank": false,
+      "center": true,
+      "split_conflicts": false
+    }
+  }
+}

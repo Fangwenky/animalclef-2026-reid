@@ -1,15 +1,18 @@
 # AnimalCLEF 2026: reproducible animal identity discovery
 
-Code, experiment records, and a [Chinese paper](paper/animalclef2026_paper.pdf) for the [AnimalCLEF 2026 Kaggle competition](https://www.kaggle.com/competitions/animal-clef-2026). The task is to group test photographs by individual animal across four species. Three species provide labelled reference images; Texas horned lizards do not. The official metric is Adjusted Rand Index (ARI). The best recorded submission scores **0.30642 public / 0.39072 private ARI**.
+Code, experiment records, Colab verification benchmark, and a [Chinese paper](paper/main.tex) ([v1 PDF snapshot](paper/animalclef2026_paper.pdf)) for the [AnimalCLEF 2026 Kaggle competition](https://www.kaggle.com/competitions/animal-clef-2026). The task is to group test photographs by individual animal across four species. Three species provide labelled reference images; Texas horned lizards do not. The official metric aggregates Adjusted Rand Index (ARI) across species. The best recorded v1 submission scores **0.30642 public / 0.39072 private ARI**.
 
-## Method
+## What changed in v2 (P0 + P1 upgrade)
 
-1. Extract L2-normalized [MegaDescriptor-T-224](https://huggingface.co/BVRA/MegaDescriptor-T-224) and [MiewID-msv3](https://huggingface.co/conservationxlabs/miewid-msv3) embeddings; concatenate them with equal cosine-similarity weight.
-2. For salamanders and Texas horned lizards, match SIFT features in each image's 30 nearest fusion-embedding neighbors. Strong local matches raise the corresponding pair similarity.
-3. Cluster test images independently by species using average-linkage clustering. For the three species with references, attach a test cluster to a known identity only when its median best-reference score passes both an absolute threshold and a margin over the runner-up.
-4. Emit `cluster_<dataset>_<number>` submission labels in the sample-submission row order. Cluster numbers are arbitrary; the partition determines ARI.
-
-The code also retains single-model and mutual-kNN graph variants so the reported ablations can be reproduced. The graph variant did not improve private ARI in this experiment.
+- **Engineering & reproducibility (P0)**:
+  - Fixed GPU device selection (`--device auto|cuda|mps|cpu`; auto now selects CUDA before MPS/CPU instead of silently falling back to CPU on NVIDIA GPUs).
+  - Pinned Hugging Face commit revisions for `MegaDescriptor-T-224`, `MegaDescriptor-L-384`, and `MiewID-msv3`, added manifest SHA-256 and norm/finiteness checks on feature caches, and eliminated fusion-weight string collisions (`0.501` vs `0.504`).
+  - Made local similarity scoring strictly idempotent and non-mutating, upgraded SIFT matching (`experiments/sift_probe.py`, `experiments/build_sift_cache.py`) to order-invariant symmetric mutual RootSIFT + RANSAC homography inliers/coverage with `--split-scope` pool isolation, and added positive-`neighbors` / single-image guards.
+  - Separated metric-free deployment configs (`configs/`) from immutable validation reports (`results/`), annotated historical provenance in legacy JSONs, and added `scripts/verify_repo.py` + GitHub Actions CI.
+- **Validation & P1 algorithm upgrades (verified offline on synthetic fixtures; real competition gains to be benchmarked on Colab GPU)**:
+  - Side-by-side **per-species ARI**, **three-species macro ARI**, and **pooled ARI**, plus pre-/post-anchor merge/split diagnostics, `recall_at_1/5`, `wrong_known_attach_rate`, leak-free multi-seed validation (`--seeds`) with plateau-aggregated `--export-config`, and `--match-test-size`.
+  - Added `MegaDescriptor-L-384` support, EXIF orientation handling + aspect-preserving `--preprocess letterbox`, optional foreground crop manifests (`experiments/crop_animals.py`, explicitly no horizontal-flip TTA for asymmetric animal markings), and species-adaptive fusion weights.
+  - Added species mean-centering, conservative k-reciprocal Jaccard re-ranking, multi-prototype / top-$m$ reference aggregation (`--attach-agg topm|prototype`), conflict-aware anchored Chinese Whispers clustering (`anchored_cw`) with `--split-conflicts` to address Lynx false merges, and unsupervised threshold-plateau calibration (`simulate-unsupervised`) for zero-label Texas horned lizards.
 
 ## Setup
 
@@ -20,44 +23,100 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 ```
 
+Run offline tests and repository consistency verification before downloading data:
+
+```bash
+PYTHONPATH=. .venv/bin/python -m pytest -v
+PYTHONPATH=. .venv/bin/python scripts/verify_repo.py
+```
+
+## Google Colab GPU verification (recommended for v2 P1 ablations)
+
+Open [colab/verify_v2_upgrades.ipynb](colab/verify_v2_upgrades.ipynb) on a Colab GPU runtime (T4/L4/A100), or run the controlled ablation runner directly on a CUDA machine:
+
+```bash
+PYTHONPATH=. python experiments/benchmark_v2.py \
+  --data data \
+  --work-dir colab_runs/v2_p1 \
+  --device cuda \
+  --batch-size 16 \
+  --seeds 2026,2027,2028
+```
+
+This executes side-by-side 3-seed ablations (v1 equal fusion under fixed protocol → `MegaDescriptor-L-384` + letterbox + species-adaptive fusion → pool-isolated symmetric RootSIFT + RANSAC + anchored clustering + re-ranking → hidden-label unsupervised THL calibration) and writes `benchmark_summary.md`, `benchmark_summary.csv`, immutable stage JSONs, and `submission_v2.csv`.
+
+## CLI commands (reproducing v1 & running v2)
+
 Download the competition data after accepting its rules on Kaggle. Put `metadata.csv`, `sample_submission.csv`, and `images/` under `data/`. Competition images are intentionally excluded from Git.
 
 ```bash
-.venv/bin/python animalclef.py features --data data --model mega --features features.npz
-.venv/bin/python animalclef.py features --data data --model miewid --features miewid_features.npz
-.venv/bin/python animalclef.py features --data data --model fusion --features fusion05_features.npz --mega-features features.npz --miewid-features miewid_features.npz
-PYTHONPATH=. .venv/bin/python experiments/build_sift_cache.py --data data --features fusion05_features.npz --species SalamanderID2025 --output salamander_sift30.npz
-PYTHONPATH=. .venv/bin/python experiments/build_sift_cache.py --data data --features fusion05_features.npz --species TexasHornedLizards --output thl_sift30.npz
-.venv/bin/python animalclef.py validate --data data --model fusion --features fusion05_features.npz --local-cache salamander_sift30.npz --seed 2026 --config results/reproduced_seed2026.json
-.venv/bin/python animalclef.py submit --data data --model fusion --features fusion05_features.npz --local-cache salamander_sift30.npz --local-cache thl_sift30.npz --config results/fusion05_sift_thl085.json --output submission.csv
+# 1. Extract embeddings (auto selects CUDA -> MPS -> CPU)
+.venv/bin/python animalclef.py features --data data --model mega --device auto --features features.npz
+.venv/bin/python animalclef.py features --data data --model mega-l384 --device auto --preprocess letterbox --features mega_l384.npz
+.venv/bin/python animalclef.py features --data data --model miewid --device auto --preprocess letterbox --features miewid_features.npz
+
+# 2. Equal-weight or species-adaptive fusion
+.venv/bin/python animalclef.py features --data data --model fusion --features fusion05_features.npz \
+  --mega-features features.npz --miewid-features miewid_features.npz --fusion-weight 0.5
+
+# 3. Build symmetric RootSIFT + RANSAC caches (train-only for validation, all for submission)
+PYTHONPATH=. .venv/bin/python experiments/build_sift_cache.py --data data --features fusion05_features.npz \
+  --species SalamanderID2025 --mode symmetric --root-sift --split-scope train --output salamander_sift30_train.npz
+PYTHONPATH=. .venv/bin/python experiments/build_sift_cache.py --data data --features fusion05_features.npz \
+  --species SalamanderID2025 --mode symmetric --root-sift --split-scope all --output salamander_sift30.npz
+PYTHONPATH=. .venv/bin/python experiments/build_sift_cache.py --data data --features fusion05_features.npz \
+  --species TexasHornedLizards --mode symmetric --root-sift --split-scope all --output thl_sift30.npz
+
+# 4. Multi-seed validation (leak-free per-seed calibration + plateau-aggregated clean config export)
+.venv/bin/python animalclef.py validate --data data --model fusion --features fusion05_features.npz \
+  --input-config configs/v2_p1_colab_template.json \
+  --local-cache salamander_sift30_train.npz --local-cache thl_sift30.npz \
+  --seeds 2026,2027,2028 --config results/v2_validation.json --export-config configs/v2_exported.json
+
+# 5. Hidden-label simulation for unsupervised THL calibration
+.venv/bin/python animalclef.py simulate-unsupervised --data data --model fusion --features fusion05_features.npz \
+  --output results/unsupervised_sim.json
+
+# 6. Reproduce v1 best submission using the clean v2-schema config
+.venv/bin/python animalclef.py submit --data data --model fusion --features fusion05_features.npz \
+  --local-cache salamander_sift30.npz --local-cache thl_sift30.npz \
+  --config configs/v1_best_submission.json --output submission.csv
 ```
 
-Repeat validation with seeds `2027` and `2028`. The checked-in JSON files in `results/` contain the original three-seed measurements. `results/fusion05_sift_thl085.json` is the selected submission configuration; its horned-lizard threshold was compared on the Kaggle leaderboard because that species has no labels in the provided data.
+To compile the Chinese paper locally when `xelatex` is installed:
 
-Use `--batch-size 4` if feature extraction runs out of GPU memory. A CPU fallback is available, but feature extraction will take longer. The model checkpoint is downloaded from Hugging Face on the first run.
+```bash
+xelatex -output-directory=paper paper/main.tex
+```
+
+Use `--batch-size 4` if feature extraction runs out of GPU memory. Model checkpoints are downloaded from Hugging Face on the first run.
 
 ## Validation protocol
 
-For each of the three labelled species, identities are divided into calibration (75%) and held-out (25%) pools. Within each pool, some identities provide reference photos and remaining photos become queries; other identities appear only as queries and simulate novel animals. Cluster and known-identity attachment thresholds are selected using calibration identities. The reported `holdout_ari` is computed on disjoint identities and is the primary local metric. `pooled_holdout_ari_three_species` pools those hold-out queries, but omits Texas horned lizards and is not the official competition score. The initial Texas horned lizard threshold was transferred from the other species, then changed to 0.85 after leaderboard comparisons because that species has no labels in the provided data. The final leaderboard score is therefore not an independent generalization estimate.
+For each of the three labelled species, identities are divided into calibration (75%) and held-out (25%) pools. Within each pool, some identities provide reference photos and remaining photos become queries; other identities appear only as queries and simulate novel animals. In multi-seed runs (`--seeds`), each seed tunes thresholds strictly on its own calibration pool before evaluating its disjoint holdout pool, preventing cross-seed identity leakage; deployment thresholds for `--export-config` are aggregated afterwards across calibration pools.
 
-Each validation JSON records the seed, model, thresholds, query counts, and scores. Do not interpret calibration ARI as an unbiased estimate. No test image was hand-labelled, in accordance with the [competition rules](https://www.kaggle.com/competitions/animal-clef-2026/rules).
+Both **three-species macro ARI** (aligning with per-species evaluation) and **pooled ARI** are reported alongside pre-/post-anchor false-merge and false-split pair counts. Neither metric includes Texas horned lizards. In the recorded v1 submissions, the initial horned-lizard threshold was transferred from the other species, then changed to `0.85` after Kaggle leaderboard comparisons because that species has no labels in the provided data. The recorded v1 leaderboard score is therefore not an independent generalization estimate.
 
-## Measured results
+No test image was hand-labelled, in accordance with the [competition rules](https://www.kaggle.com/competitions/animal-clef-2026/rules).
 
-Three-seed identity-disjoint held-out ARI (mean; the paper reports standard deviations):
+## Measured v1 results
 
-| Method | Lynx | Salamander | Sea turtle | Pooled, three labelled species |
-| --- | ---: | ---: | ---: | ---: |
-| MegaDescriptor | 0.251 | 0.097 | 0.496 | 0.422 |
-| MiewID | 0.264 | 0.152 | 0.775 | 0.637 |
-| Equal-weight fusion | 0.256 | 0.162 | 0.835 | 0.648 |
-| Fusion + mutual-kNN graph | 0.278 | 0.113 | 0.742 | 0.619 |
-| Fusion + Salamander SIFT | 0.256 | 0.222 | 0.835 | 0.648 |
+Three-seed identity-disjoint held-out ARI (mean across seeds 2026/2027/2028; standard deviations are reported in [paper/main.tex](paper/main.tex) and verified by `scripts/verify_repo.py`):
 
-The selected submission reached **0.30642 public / 0.39072 private ARI**. The [submission log](results/submissions.csv) includes the other leaderboard scores. The initial horned-lizard threshold of 0.725 collapsed 274 images into just six clusters; threshold 0.85 with local matches produced 214 clusters. Threshold 0.85 **without** horned-lizard SIFT scored 0.34872 private ARI, isolating the gain from the local matcher. Thresholds 0.825 and 0.875 with SIFT scored 0.36086 and 0.39003, respectively. This is leaderboard-guided model selection, not independent validation. Mutual-kNN graph clustering for lynx improved public ARI but reduced private ARI, so the final configuration uses average linkage.
+| Method | Lynx | Salamander | Sea turtle | Macro (3 labelled) | Pooled (3 labelled) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MegaDescriptor | 0.251 | 0.097 | 0.496 | 0.281 | 0.422 |
+| MiewID | 0.264 | 0.152 | 0.775 | 0.397 | 0.637 |
+| Equal-weight fusion | 0.256 | 0.162 | 0.835 | 0.417 | 0.648 |
+| Fusion + mutual-kNN graph | 0.278 | 0.113 | 0.742 | 0.377 | 0.619 |
+| Fusion + Salamander SIFT | 0.256 | 0.222 | 0.835 | 0.438 | 0.648 |
 
-The [paper source](paper/main.tex) and [PDF](paper/animalclef2026_paper.pdf) document the method, protocol, ablations, and limitations.
+Note how pooled ARI (dominated by SeaTurtle's larger query volume) masks the Salamander SIFT gain (`+0.0005` pooled vs `+0.0202` macro).
 
-## Data and model rights
+The selected v1 submission reached **0.30642 public / 0.39072 private ARI** (see [results/submissions.csv](results/submissions.csv)). The initial horned-lizard threshold of 0.725 collapsed 274 images into six clusters; threshold 0.85 with local matches produced 214 clusters. Threshold 0.85 without horned-lizard SIFT scored 0.34872 private ARI (`0.04200` recorded delta); thresholds 0.825 and 0.875 with SIFT scored 0.36086 and 0.39003. Mutual-kNN graph clustering for lynx improved public ARI (`0.31320`) but reduced private ARI (`0.37797`). Note that `results/fusion05_sift_thl085_lynxgraph.json` is retained as a historical leaderboard config with an explicit `metadata_audit_note` documenting its copied average-linkage fields.
 
-Follow the [competition rules](https://www.kaggle.com/competitions/animal-clef-2026/rules), the SeaTurtleID2022 terms, and each external model or dataset license. Do not upload competition images or labels to this public repository.
+v2 P1 real-data gains are intentionally not listed here until benchmarked on Colab GPU with the competition dataset.
+
+## Data, code, and model rights
+
+Repository code is licensed under [MIT](LICENSE). Follow the [competition rules](https://www.kaggle.com/competitions/animal-clef-2026/rules), the SeaTurtleID2022 terms, and each external model (`MegaDescriptor`, `MiewID-msv3`) or dataset license. Do not upload competition images or labels to this public repository.

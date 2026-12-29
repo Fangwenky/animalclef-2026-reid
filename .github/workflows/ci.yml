@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "upgrade/**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lightweight test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=1.26,<3" "pandas>=2.2,<3" "scipy>=1.13,<2" "scikit-learn>=1.5,<2" "pillow>=10,<13" "opencv-python-headless>=4.10,<5" pytest
+
+      - name: Syntax check all Python modules
+        run: |
+          python -m py_compile animalclef.py experiments/sift_probe.py experiments/build_sift_cache.py experiments/crop_animals.py experiments/benchmark_v2.py scripts/verify_repo.py tests/test_pipeline.py
+
+      - name: Run unit and synthetic end-to-end tests
+        env:
+          PYTHONPATH: .
+        run: pytest -v
+
+      - name: Verify repository numeric and schema consistency
+        env:
+          PYTHONPATH: .
+        run: python scripts/verify_repo.py
