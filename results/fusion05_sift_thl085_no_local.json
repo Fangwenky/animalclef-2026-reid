@@ -48,7 +48,7 @@
       "cluster_threshold": 0.85,
       "attach_threshold": null,
       "holdout_ari": null,
-      "note": "Unsupervised conservative threshold chosen from SIFT candidate-match sparsity; no THL labels available"
+      "note": "Candidate threshold selected via Kaggle leaderboard comparison (THL local ablation without THL SIFT cache); no THL labels available"
     }
   },
   "pooled_holdout_ari_three_species": 0.65127068425202,

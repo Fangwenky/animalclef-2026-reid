@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "model": "fusion-mega-0.50",
+  "description": "Metric-free v2 submission config equivalent to the recorded v1 best Kaggle submission (0.30642 public / 0.39072 private ARI).",
+  "required_local_caches": [
+    "salamander_sift30.npz",
+    "thl_sift30.npz"
+  ],
+  "species": {
+    "LynxID2025": {
+      "cluster_method": "average",
+      "graph_k": 10,
+      "cluster_threshold": 0.675,
+      "attach_threshold": 0.8,
+      "attach_margin": 0.03,
+      "attach_agg": "max",
+      "attach_top_m": 3,
+      "local_alpha": 0.0,
+      "local_min_matches": 25.0,
+      "local_scale_matches": 55.0,
+      "rerank": false,
+      "center": false,
+      "split_conflicts": false
+    },
+    "SalamanderID2025": {
+      "cluster_method": "average",
+      "graph_k": 10,
+      "cluster_threshold": 0.875,
+      "attach_threshold": 0.85,
+      "attach_margin": 0.03,
+      "attach_agg": "max",
+      "attach_top_m": 3,
+      "local_alpha": 0.12,
+      "local_min_matches": 25.0,
+      "local_scale_matches": 55.0,
+      "rerank": false,
+      "center": false,
+      "split_conflicts": false,
+      "required_local_caches": [
+        "salamander_sift30.npz"
+      ]
+    },
+    "SeaTurtleID2022": {
+      "cluster_method": "average",
+      "graph_k": 10,
+      "cluster_threshold": 0.725,
+      "attach_threshold": 0.85,
+      "attach_margin": 0.03,
+      "attach_agg": "max",
+      "attach_top_m": 3,
+      "local_alpha": 0.0,
+      "local_min_matches": 25.0,
+      "local_scale_matches": 55.0,
+      "rerank": false,
+      "center": false,
+      "split_conflicts": false
+    },
+    "TexasHornedLizards": {
+      "cluster_method": "average",
+      "graph_k": 10,
+      "cluster_threshold": 0.85,
+      "attach_threshold": null,
+      "attach_margin": 0.03,
+      "attach_agg": "max",
+      "attach_top_m": 3,
+      "local_alpha": 0.12,
+      "local_min_matches": 25.0,
+      "local_scale_matches": 55.0,
+      "rerank": false,
+      "center": false,
+      "split_conflicts": false,
+      "required_local_caches": [
+        "thl_sift30.npz"
+      ]
+    }
+  }
+}

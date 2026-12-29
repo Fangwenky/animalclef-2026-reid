@@ -50,9 +50,10 @@
       "cluster_threshold": 0.85,
       "attach_threshold": null,
       "holdout_ari": null,
-      "note": "Unsupervised conservative threshold chosen from SIFT candidate-match sparsity; no THL labels available"
+      "note": "Candidate threshold selected via Kaggle leaderboard comparison; no THL labels available"
     }
   },
   "pooled_holdout_ari_three_species": 0.65127068425202,
-  "submission_variant": "Lynx graph; Salamander and THL SIFT; THL threshold 0.85"
+  "submission_variant": "Lynx graph; Salamander and THL SIFT; THL threshold 0.85",
+  "metadata_audit_note": "Historical hand-edited hybrid submission config: LynxID2025 parameters were changed to graph/k=10/0.825/0.7 for leaderboard testing while embedded holdout metrics remained copied from fusion05_sift30_seed2026.json. True Lynx graph seed2026 holdout metrics are recorded in results/fusion05_graph10_seed2026.json."
 }

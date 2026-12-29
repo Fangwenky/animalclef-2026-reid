@@ -48,7 +48,7 @@
       "cluster_threshold": 0.875,
       "attach_threshold": null,
       "holdout_ari": null,
-      "note": "Unsupervised candidate threshold; compared on Kaggle leaderboard; no THL labels available"
+      "note": "Candidate threshold compared on Kaggle leaderboard; no THL labels available"
     }
   },
   "pooled_holdout_ari_three_species": 0.65127068425202,

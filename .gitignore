@@ -1,9 +1,12 @@
 .venv/
+.pytest_cache/
 __pycache__/
 .DS_Store
 data/
+colab_runs/
 *.npz
 submission.csv
+submission_v2.csv
 paper/*.aux
 paper/*.log
 paper/*.out
